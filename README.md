@@ -98,30 +98,59 @@ diff -u examples/Counts.java build/review/Counts.java
 
 ## 复现方法
 
-测试依赖为 Python 3.9+，仅使用标准库。
+运行环境为 JDK 17、Make 和 Python 3.9+。所有命令均在仓库根目录执行。
 
 ### 本地测试
 
-| 命令 | 复现内容 | 预期结果与记录 |
+```sh
+make test      # 规则检测、跨文件调用、异常路径和自动修复
+make oracle    # 对比静态分析结果与 Java 实际执行结果
+make jdk       # 扫描本机 OpenJDK 源码，需要 JDK 自带的 lib/src.zip
+```
+
+三项测试可独立运行，无需联网。结果输出到终端。
+
+| 命令 | 测试方法 | 参考结果 |
 | --- | --- | --- |
-| `make test` | 规则定位、消融、异常处理和修复验证 | 默认配置命中 27 个基础、10 个高级标注位置。[回归记录](docs/regression.txt) |
-| `make oracle` | 穷举 432 个生成方法的 10,800 次调用 | 启用数值推理后误报从 140 降到 0。[生成器](tests/oracle.py) |
-| `make jdk` | 分析本机 JDK 的 `lib/src.zip` | 参考版本审阅 37 处调用，9 处候选修复通过静态复查。版本不同结果可能变化。[审阅表](docs/jdk-labels.tsv) |
+| `make test` | 将告警位置和规则与源码中的标注逐项匹配 | 默认配置命中 基础集的 27 个标注位置和高级集的 10 个标注位置，均无误报或漏报。[测试记录](docs/regression.txt) |
+| `make oracle` | 生成 432 个方法，执行 10,800 次，以实际抛出的异常判断是否重复消费 | 292 个方法存在重复消费。默认配置全部命中，关闭数值分析后多报 140 个。[生成脚本](tests/oracle.py) |
+| `make jdk` | 对照人工标注，检查文件流的关闭与移交 | Temurin 17.0.20.1 样本中，37 处调用有 9 处未显式关闭。其他版本的结果可能不同。[扫描记录](docs/jdk.txt) |
+
+`--no-*` 和 `--two-iterations` 用于关闭或限制部分分析功能。对应行出现误报和漏报是预期的对照结果。测试是否通过以 Make 的退出码为准，成功为 `0`。
 
 ### 开源项目与工具对比
 
-首次运行需要 curl 和网络。脚本校验[依赖版本与 SHA-256](experiments/maven.lock)，运行 StreamGuard、Error Prone 与 PMD。完整模式还会在独立 JVM 中调用选定的第三方方法，测量文件描述符增量。
+在 8 个开源组件中筛选出 11 个 Java 文件，对比 StreamGuard、Error Prone 2.36.0 和 PMD 7.10.0 的告警。完整实验还会执行 Maven、Samza 的目标方法和 8 个自建的 Commons IO 调用方，测量打开的文件描述符数量。
+
+**首次运行完整实验**
 
 ```sh
 make
 python3 experiments/compare.py --download
 ```
 
-结果位于 `build/oss/results/`。用 `sites.tsv` 核对告警位置、`fd.tsv` 核对修复效果、`scores.tsv` 查看调用方对比。仓库中的[参考数据](docs/oss/)可逐项对照。
+`--download` 使用 curl 下载缺失的源码包、工具和依赖，按 [maven.lock](experiments/maven.lock) 校验 SHA-256，缓存到 `build/oss/artifacts/`。无需手动安装 Error Prone 或 PMD。
 
-- 依赖缓存完整后，运行 `make oss` 可离线重跑。
-- 只做静态分析时，运行 `python3 experiments/compare.py --download --static-only`，结果写入 `build/oss/results-static/`。
-- Tai-e 需要额外准备源码和依赖。按[复现指南第 3、6 节](docs/REPRODUCE.md)可复现 758 个文件的扫描、45 个缺陷实例的注入及[计时实验](docs/timing.tsv)。
+**其他运行方式**
+
+| 目的 | 命令 | 输出目录 |
+| --- | --- | --- |
+| 完整实验，使用本地缓存离线复跑 | `make oss` | `build/oss/results/` |
+| 仅比较静态告警，跳过运行时测量 | `python3 experiments/compare.py --download --static-only` | `build/oss/results-static/` |
+
+完整实验需要支持 `UnixOperatingSystemMXBean` 的 JVM，且进程至少有 96 个可用文件描述符。仅静态模式可在构建 JAR 后直接运行，无需先做完整实验。
+
+**结果文件**
+
+| 文件 | 内容 | 仓库参考结果 |
+| --- | --- | --- |
+| `sites.tsv` | 发行版源码中各工具的逐行告警 | [15 处调用的标注与命中](docs/oss/sites.tsv) |
+| `release.html`、`clients.html` | 发行版与自建调用方的交互式诊断报告 | [发行版路径](docs/oss/release-traces.tsv) · [调用方路径](docs/oss/clients-traces.tsv) |
+| `repairs.diff` | StreamGuard 对两处泄漏生成的补丁 | [修复案例](docs/oss/README.md) |
+| `fd.tsv`（仅完整实验） | Maven、Samza 修复前后的文件描述符增量 | [24 组测量，32 次调用后增量从 32 降至 0](docs/oss/fd.tsv) |
+| `scores.tsv`（仅完整实验） | 按自建调用方统计命中、误报和漏报 | [8 个调用方的工具对比](docs/oss/scores.tsv) |
+
+Tai-e 缺陷注入与性能计时为独立实验，命令见[复现指南第 3、6 节](docs/REPRODUCE.md)。
 
 ## 参考案例
 
