@@ -27,40 +27,87 @@ StreamGuard_Software_Analysis/
 
 ## 使用指令
 
-### 构建与运行
+### 1. 第一次运行，先看示例报告
 
-需要完整的 **JDK 17** 和 **Make**。核心分析器没有第三方依赖。以下命令适用于 macOS 或 Linux。
+准备好 Git、Make 和完整的 JDK 17（含 `java`、`javac` 和 `jar`）。在 macOS 或 Linux 终端中运行以下命令。已有源码的读者可以直接进入包含 `Makefile` 的仓库根目录，执行 `make report`。
 
 ```sh
 git clone https://github.com/zajuak/StreamGuard_Software_Analysis.git
 cd StreamGuard_Software_Analysis
-make
-make demo
 make report
 ```
 
-- `make` 生成可执行文件 `build/streamguard.jar`。
-- `make demo` 扫描 `examples/`，在终端输出 5 条诊断。
-- `make report` 额外扫描 `tests/external/`，共生成 6 条诊断。用浏览器打开 `build/report.html`，点击证据路径查看对应源码。
+**用浏览器打开仓库中的 `build/report.html`**，无需启动服务器。报告应显示 **4 个文件、6 条诊断**。在左侧搜索 `borrows`，点击中间证据路径的 `count()`，右侧会从调用方 `Client.java` 切换到被调用的 `Library.java`。
 
-### 扫描项目
+以下三个命令可以独立运行。首次执行 `make demo` 或 `make report` 时，Make 会自动构建所需的 JAR。
+
+| 目的 | 命令 | 结果 |
+| --- | --- | --- |
+| 只编译工具 | `make` | 生成 `build/streamguard.jar` |
+| 在终端查看示例告警 | `make demo` | 扫描 `examples/`，输出 5 条诊断 |
+| 生成可点击的示例报告 | `make report` | 扫描 `examples/` 和 `tests/external/`，后者增加 1 条跨文件诊断 |
+
+### 2. 扫描指定文件或项目
+
+以下命令都从 **StreamGuard 仓库根目录** 执行。先用自带的单个文件试跑，确认能看到告警。
+
+```sh
+java -jar build/streamguard.jar examples/Counts.java
+```
+
+终端会显示如下诊断。
+
+```text
+examples/Counts.java:7:22 records() [SG001] 文件流可能未关闭
+```
+
+这里的 `7:22` 表示第 7 行、第 22 列。后面的证据路径说明 `records()` 打开文件流，经过 `filter()` 和 `count()` 后直接返回，没有关闭文件。
+
+**换成自己的项目时，只需替换输入路径。** 例如，假设待分析项目与本仓库位于同一父目录，项目名为 `my-app`，Java 源码放在 `src/main/java/` 下。
+
+```sh
+java -jar build/streamguard.jar --html build/audit.html ../my-app/src/main/java
+```
+
+工具会递归扫描目录中的 Java 文件，在终端打印诊断，并把本次结果写入 `build/audit.html`。也可以一次传入多个文件或目录。需要解析第三方依赖时，用 `--classpath` 指定 JAR 或编译产物目录。要追踪跨文件调用，请将调用方和被调用方的源码一起传入。
+
+<details>
+<summary>可选：同时导出 HTML 和表格数据</summary>
 
 ```sh
 java -jar build/streamguard.jar --html build/audit.html --tsv examples > build/findings.tsv
 ```
 
-将 `examples` 换成目标 Java 文件或目录，可同时传入多个路径。用 `--classpath` 补充依赖，尽量在同一次扫描中提供调用方和库的源码。静态分析不执行目标代码。HTML 包含文件名与源码片段，分享前请检查内容。
+这条命令以 `examples/` 为输入。`--html` 指定报告路径，`--tsv` 将标准输出改为制表符分隔的诊断记录，`>` 把这些记录保存到 `build/findings.tsv`。终端仍会显示扫描统计。再次运行会覆盖这两个输出文件。
 
-### 试用自动修复
+静态分析不执行目标代码。HTML 会包含文件名和源码片段，分享前请检查内容。
+
+</details>
+
+### 3. 生成并检查修复副本
+
+在仓库自带的示例上运行下面的命令。**原始源码不会被修改。** `examples` 是输入目录，`build/review` 是工具即将创建的输出目录。若该目录已存在，请在以下命令中统一换用新路径。
 
 ```sh
 java -jar build/streamguard.jar --repair-dir build/review examples
-diff -u examples/Counts.java build/review/Counts.java
 ```
 
-在 [Counts.java](examples/Counts.java) 中，工具把 `Files.lines` 移入 try-with-resources，保留过滤与计数操作。原文件不变。此次只扫描 `examples/`，5 条告警中有 1 条符合改写条件，预期输出 `repairs=1 verified=true remaining=4`。
+工具先打印原始告警，再尝试改写、检查类型并重新扫描。本例的修复摘要如下。
 
-输出目录必须尚不存在。工具会先在临时副本中检查类型和剩余诊断，再写入新目录。涉及延迟求值、关闭回调或复杂控制流的代码可能需要人工处理。合并改写前仍应运行目标项目的测试。
+```text
+repairs=1 verified=true remaining=4
+```
+
+本次扫描与 `make demo` 相同，共有 5 条告警。只有 [Counts.java](examples/Counts.java) 中的直接文件流调用链符合自动改写条件。工具用 try-with-resources 包住这条调用链，静态复查通过后写出副本。其余 4 条来自 [LogReader.java](examples/LogReader.java)，涉及提前返回、重复消费、关闭后使用和返回失效流，需人工处理。
+
+下面两条命令分别查看改动和复扫副本。
+
+```sh
+diff -u examples/Counts.java build/review/Counts.java
+java -jar build/streamguard.jar build/review
+```
+
+`diff` 中以 `-` 开头的代码行来自原文件，以 `+` 开头的代码行来自修复副本。发现差异时 `diff` 返回 1，属于预期结果。复扫应只剩 `LogReader.java` 的 4 条告警。合并改写前仍需运行目标项目的测试。
 
 <details>
 <summary>命令行选项、退出码与分析覆盖</summary>
