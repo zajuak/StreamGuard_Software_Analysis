@@ -1,44 +1,55 @@
 # StreamGuard
 
-**Java 17 的 Stream 生命周期静态分析器。** StreamGuard 沿分支、别名和跨文件调用追踪两个问题：这个流还能继续使用吗？谁负责关闭底层文件？它给出可点击的源码路径，并为部分文件流泄漏生成经过类型检查和复扫的修复副本。
+StreamGuard 是面向 Java 17 的静态分析工具。它跨文件追踪流的使用与关闭责任，检测资源泄漏、重复消费、关闭后使用和返回失效流，并为部分泄漏生成修复副本。
 
-**[项目报告](REPORT.md)** · [开源项目与工具对比](docs/oss/README.md) · [实验复现指南](docs/REPRODUCE.md) · [核心源码](src/streamguard/)
+**[项目报告](REPORT.md)** · [实验复现指南](docs/REPRODUCE.md) · [开源项目与工具对比](docs/oss/README.md)
 
-在 Maven Javadoc Plugin 和 Samza 的发行版中，StreamGuard 定位到两处未关闭的文件流。对两个方法分别连续调用 32 次，原版进程各多持有 **32 个文件描述符**，应用自动修复后增量均为 **0**。[查看 24 组实测记录](docs/oss/fd.tsv)
+## 文件结构
 
-## 一次跨文件诊断
-
-[Client.java](tests/external/Client.java) 中的两段代码都把文件流传给了 [Library.java](tests/external/Library.java)。为什么只有第二行触发告警？
-
-```java
-Library.dispose(Files.lines(p));  // dispose 调用 close()，关闭责任已履行
-Library.count(Files.lines(p));    // count 只消费流，调用方返回时仍未关闭
+```text
+StreamGuard_Software_Analysis/
+├── README.md                项目入口与使用说明
+├── REPORT.md                分析方法、实验结果与局限
+├── Makefile                 编译、演示和测试命令
+├── src/streamguard/         Java 静态分析器
+├── resources/report.html    交互式报告模板
+├── examples/                最小示例与自动修复样例
+├── tests/                   回归测试、程序生成与缺陷注入
+│   ├── advanced/            循环、异常和多态分派样例
+│   └── external/            跨文件调用样例
+├── experiments/             开源工具对比、运行时探针与计时脚本
+├── docs/                    复现指南、离线报告和原始数据
+│   └── oss/                 开源项目实验记录
+└── build/                   本地生成的 JAR、报告与依赖缓存，Git 忽略
 ```
 
-StreamGuard 把告警定位到 `Client.java` 第 7 行。点击证据路径中的 `count()`，可以跳到 `Library.java` 第 4 行，核对辅助方法到底做了什么。
+阅读源码可从 [Main.java](src/streamguard/Main.java) 开始。[Program](src/streamguard/Program.java) 解析调用目标，[Flow](src/streamguard/Flow.java) 展开控制流和方法调用，[State](src/streamguard/State.java) 与 [Protocol](src/streamguard/Protocol.java) 跟踪流阶段和管道的状态。[Bounds](src/streamguard/Bounds.java) 和 [LoopHead](src/streamguard/LoopHead.java) 处理数值条件与循环，[Repair](src/streamguard/Repair.java) 生成候选改写。
 
-![StreamGuard 的跨文件诊断。左侧筛选 SG001，中间显示从打开文件到方法退出的路径，右侧高亮 Library.count 的实现。](docs/preview.png)
+## 使用指令
 
-[下载离线交互示例](https://raw.githubusercontent.com/zajuak/StreamGuard_Software_Analysis/main/docs/demo.html) 后用浏览器打开，搜索 `borrows` 即可重现上图。也可以在本地生成同一份报告。
+### 构建与运行
 
-## 快速开始
-
-核心工具只需 **完整 JDK 17** 和 **Make**，无需下载第三方 Java 依赖。以下命令适用于 macOS 或 Linux。
+需要完整的 **JDK 17** 和 **Make**。核心分析器没有第三方依赖。以下命令适用于 macOS 或 Linux。
 
 ```sh
 git clone https://github.com/zajuak/StreamGuard_Software_Analysis.git
 cd StreamGuard_Software_Analysis
+make
+make demo
 make report
 ```
 
-用浏览器打开 `build/report.html`。示例包含 4 个文件、6 条诊断，覆盖下列四条规则。只想看上面的跨文件案例，可以运行 `java -jar build/streamguard.jar tests/external`，预期仅有 1 条 SG001。
+- `make` 生成可执行文件 `build/streamguard.jar`。
+- `make demo` 扫描 `examples/`，在终端输出 5 条诊断。
+- `make report` 额外扫描 `tests/external/`，共生成 6 条诊断。用浏览器打开 `build/report.html`，点击证据路径查看对应源码。
 
-| 规则 | 检查内容 | 可运行示例 |
-| --- | --- | --- |
-| SG001 | 文件流在某条退出路径上没有关闭或移交 | [提前返回绕过清理](examples/LogReader.java#L15-L21) |
-| SG002 | 再次使用已消费或已连接下游的阶段 | [通过别名消费后再次计数](examples/LogReader.java#L23-L29) |
-| SG003 | 使用所属管道已关闭的流 | [关闭上游后读取派生流](examples/LogReader.java#L31-L36) |
-| SG004 | 返回已关闭、已消费或已连接下游的阶段 | [离开 try 时返回值失效](examples/LogReader.java#L38-L42) |
+### 扫描项目
+
+```sh
+java -jar build/streamguard.jar --html build/audit.html --tsv examples > build/findings.tsv
+```
+
+将 `examples` 换成目标 Java 文件或目录，可同时传入多个路径。用 `--classpath` 补充依赖，尽量在同一次扫描中提供调用方和库的源码。静态分析不执行目标代码。HTML 包含文件名与源码片段，分享前请检查内容。
 
 ### 试用自动修复
 
@@ -50,14 +61,6 @@ diff -u examples/Counts.java build/review/Counts.java
 在 [Counts.java](examples/Counts.java) 中，工具把 `Files.lines` 移入 try-with-resources，保留过滤与计数操作。原文件不变。此次只扫描 `examples/`，5 条告警中有 1 条符合改写条件，预期输出 `repairs=1 verified=true remaining=4`。
 
 输出目录必须尚不存在。工具会先在临时副本中检查类型和剩余诊断，再写入新目录。涉及延迟求值、关闭回调或复杂控制流的代码可能需要人工处理。合并改写前仍应运行目标项目的测试。
-
-### 扫描自己的项目
-
-```sh
-java -jar build/streamguard.jar --html build/audit.html --tsv src/main/java > build/findings.tsv
-```
-
-把 `src/main/java` 换成目标源码目录，可同时传入多个文件或目录。用 `--classpath` 补充依赖，尽量在同一次扫描中提供调用方和库的源码。静态分析不执行目标代码。HTML 会嵌入文件名与源码片段，分享前请检查内容。
 
 <details>
 <summary>命令行选项、退出码与分析覆盖</summary>
@@ -78,54 +81,78 @@ java -jar build/streamguard.jar --html build/audit.html --tsv src/main/java > bu
 
 </details>
 
-## 分析方法
+## 复现方法
 
-- **分开记录阶段和管道。** `filter` 创建新阶段，前后两个阶段共享同一管道。再次使用旧阶段会触发 SG002，关闭任一阶段后再使用另一阶段会触发 SG003。[状态表示](src/streamguard/State.java) · [协议转移](src/streamguard/Protocol.java)
-- **沿调用传播关闭责任。** javac 负责语法与符号解析。分析器自行解析源码中的可能调用目标，绑定实参与形参，保留消费、关闭和返回流的影响。库源码可用时无需手写资源注解。[调用目标](src/streamguard/Program.java) · [路径分析](src/streamguard/Flow.java)
-- **判断两次操作能否发生在同一路径上。** 差分约束矩阵排除互斥的整数条件，循环入口通过状态覆盖和放宽控制重复探索。[数值约束](src/streamguard/Bounds.java) · [循环处理](src/streamguard/LoopHead.java)
+所有命令均在仓库根目录执行。测试脚本需要 **Python 3.9+**，仅使用标准库。
 
-## 实验结果
+### 本地测试
 
-**真实发行版。** 从 8 个开源组件的 3,939 个 Java 条目中筛选出 11 个完整源文件、15 处目标调用。StreamGuard 和 Error Prone 2.36.0 均命中下列两处泄漏。PMD 7.10.0 的 CloseResource 在默认参数和移除流类型豁免后均未命中这两处。[逐行对照](docs/oss/sites.tsv)
+| 命令 | 复现内容 | 预期结果与记录 |
+| --- | --- | --- |
+| `make test` | 规则定位、消融、异常处理和修复验证 | 默认配置命中 27 个基础、10 个高级标注位置。[回归记录](docs/regression.txt) |
+| `make oracle` | 穷举 432 个生成方法的 10,800 次调用 | 启用数值推理后误报从 140 降到 0。[生成器](tests/oracle.py) |
+| `make jdk` | 分析本机 JDK 的 `lib/src.zip` | 参考版本审阅 37 处调用，9 处候选修复通过静态复查。版本不同结果可能变化。[审阅表](docs/jdk-labels.tsv) |
+
+### 开源项目与工具对比
+
+首次运行需要 curl 和网络。脚本校验[依赖版本与 SHA-256](experiments/maven.lock)，运行 StreamGuard、Error Prone 与 PMD。完整模式还会在独立 JVM 中调用选定的第三方方法，测量文件描述符增量。
+
+```sh
+make
+python3 experiments/compare.py --download
+```
+
+结果位于 `build/oss/results/`。用 `sites.tsv` 核对告警位置、`fd.tsv` 核对修复效果、`scores.tsv` 查看调用方对比。仓库中的[参考数据](docs/oss/)可逐项对照。
+
+- 依赖缓存完整后，运行 `make oss` 可离线重跑。
+- 只做静态分析时，运行 `python3 experiments/compare.py --download --static-only`，结果写入 `build/oss/results-static/`。
+- Tai-e 需要额外准备源码和依赖。按[复现指南第 3、6 节](docs/REPRODUCE.md)可复现 758 个文件的扫描、45 个缺陷实例的注入及[计时实验](docs/timing.tsv)。
+
+## 参考案例
+
+### 1. 四类流生命周期错误
+
+以下示例均来自 [LogReader.java](examples/LogReader.java)，运行 `make demo` 即可查看对应告警。
+
+| 规则 | 检查内容 | 可运行示例 |
+| --- | --- | --- |
+| SG001 | 文件流在某条退出路径上没有关闭或移交 | [提前返回绕过清理](examples/LogReader.java#L15-L21) |
+| SG002 | 再次使用已消费或已连接下游的阶段 | [通过别名消费后再次计数](examples/LogReader.java#L23-L29) |
+| SG003 | 使用所属管道已关闭的流 | [关闭上游后读取派生流](examples/LogReader.java#L31-L36) |
+| SG004 | 返回已关闭、已消费或已连接下游的阶段 | [离开 try 时返回值失效](examples/LogReader.java#L38-L42) |
+
+### 2. 跨文件判断关闭责任
+
+```sh
+java -jar build/streamguard.jar tests/external
+```
+
+[Client.java](tests/external/Client.java) 中的两段代码都把文件流传给了 [Library.java](tests/external/Library.java)。为什么只有第二行触发告警？
+
+```java
+Library.dispose(Files.lines(p));  // dispose 调用 close()，关闭责任已履行
+Library.count(Files.lines(p));    // count 只消费流，调用方返回时仍未关闭
+```
+
+StreamGuard 把告警定位到 `Client.java` 第 7 行。点击证据路径中的 `count()`，可以跳到 `Library.java` 第 4 行，核对辅助方法到底做了什么。
+
+![StreamGuard 的跨文件诊断。左侧筛选 SG001，中间显示从打开文件到方法退出的路径，右侧高亮 Library.count 的实现。](docs/preview.png)
+
+[下载离线交互示例](https://raw.githubusercontent.com/zajuak/StreamGuard_Software_Analysis/main/docs/demo.html) 后用浏览器打开，搜索 `borrows` 即可重现上图。
+
+### 3. Maven 和 Samza 的资源泄漏
+
+从 8 个开源组件的 3,939 个 Java 条目中筛选出 11 个完整源文件、15 处目标调用。StreamGuard 和 Error Prone 2.36.0 均命中下列两处泄漏。PMD 7.10.0 的 CloseResource 在默认参数和移除流类型豁免后均未命中这两处。[逐行对照](docs/oss/sites.tsv)
 
 | 触发操作 | 原版 JAR | 原始源码重编 | 自动修复后重编 |
 | --- | ---: | ---: | ---: |
 | Maven Javadoc Plugin 3.12.0 读取增量缓存 | +32 | +32 | 0 |
 | Samza Core 1.8.0 枚举检查点目录 | +32 | +32 | 0 |
 
-表中是预热后调用 32 次的文件描述符增量。每种条件在独立 JVM 中重复 3 次，返回值检查通过。实验只调用指定方法，未运行完整应用。Samza 样本参考了[已有修复提案](https://github.com/apache/samza/pull/1547)。
+表中记录了[预热后调用 32 次的文件描述符增量](docs/oss/fd.tsv)。每种条件在独立 JVM 中重复 3 次，返回值检查通过。实验只调用指定方法，未运行完整应用。Samza 样本参考了[已有修复提案](https://github.com/apache/samza/pull/1547)。
 
-**受控调用方。** 围绕 Commons IO 原版 `PathUtils.walk` 构造了 8 个客户端方法，其中 4 个实测出现资源累积。StreamGuard 找到这 4 个方法，禁用跨文件展开后命中 0 个。Error Prone 在工厂补充 `@MustBeClosed` 后也找到 4 个，另提醒了 2 个实测会关闭资源的方法。这组样例独立计分，不计入上游缺陷。[逐方法读数](docs/oss/client-matrix.tsv) · [完整工具对比](docs/oss/scores.tsv)
+### 4. Commons IO 的受控调用方
 
-| 其他验证 | 观察结果 | 记录 |
-| --- | --- | --- |
-| 有限域程序 | 432 个方法、10,800 次执行，启用数值推理后误报从 140 降到 0 | [回归与消融](docs/regression.txt) |
-| Tai-e | 扫描 758 个文件，在 15 个位置分三轮注入的 45 个缺陷实例全部命中 | [注入结果](docs/taie.txt) · [耗时](docs/timing.tsv) |
-| OpenJDK 17 | 审阅 37 处调用，9 处未显式关闭的候选改写通过类型检查和复扫，未执行修改后的 JDK | [逐行标注](docs/jdk-labels.tsv) |
+围绕 Commons IO 原版 `PathUtils.walk` 构造了 8 个客户端方法，其中 4 个实测出现资源累积。StreamGuard 找到这 4 个方法，禁用跨文件展开后命中 0 个。Error Prone 在工厂补充 `@MustBeClosed` 后也找到 4 个，另提醒了 2 个实测会关闭资源的方法。这组样例独立计分，不计入上游缺陷。[逐方法读数](docs/oss/client-matrix.tsv) · [完整工具对比](docs/oss/scores.tsv)
 
 **已知局限。** 非线性条件可能产生误报，Lambda 捕获的流可能漏报。缺失依赖源码和分析预算耗尽也会影响结果。即使没有告警，也不能据此断定所有路径安全。[可执行反例](experiments/Boundaries.java) · [静态结果与实际行为](docs/boundaries.txt)
-
-## 测试与复现
-
-测试脚本使用 Python 3.9+ 标准库。基础测试与开源对照实验可分开运行。
-
-| 命令 | 用途 |
-| --- | --- |
-| `make` / `make demo` | 构建可执行 JAR / 运行命令行示例 |
-| `make test` | 检查规则、告警位置、分析开关、运行行为和修复验证 |
-| `make oracle` | 生成有限域程序并穷举执行，与静态结果对照 |
-| `make jdk` | 分析本机 JDK 源码，需要可用的 `lib/src.zip` |
-| `make oss` | 使用已缓存的依赖离线重跑开源对照实验 |
-
-首次运行开源实验需要先执行 `make`，再执行 `python3 experiments/compare.py --download`。脚本通过 curl 获取并校验[固定版本的制品](experiments/maven.lock)，在独立 JVM 中运行选定的第三方方法。仅做静态比较可追加 `--static-only`。平台要求、Tai-e 准备与计时命令见[复现指南](docs/REPRODUCE.md)。
-
-## 目录导航
-
-| 路径 | 内容 |
-| --- | --- |
-| [src/streamguard/](src/streamguard/) | 分析器、[自动修复](src/streamguard/Repair.java)和诊断输出 |
-| [examples/](examples/) · [tests/](tests/) | 最小示例、规则回归、生成程序与缺陷注入 |
-| [experiments/](experiments/) | 工具对比、运行时探针、反例和计时脚本 |
-| [resources/](resources/) | 离线 HTML 报告模板 |
-| [docs/](docs/) | 复现步骤、交互示例和实验原始记录 |
-| `build/` | 本地生成的 JAR、报告和依赖缓存，由 Git 忽略 |
