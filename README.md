@@ -22,8 +22,6 @@ StreamGuard_Software_Analysis/
 └── build/                   本地生成的 JAR、报告与依赖缓存，Git 忽略
 ```
 
-阅读源码可从 [Main.java](src/streamguard/Main.java) 开始。[Program](src/streamguard/Program.java) 解析调用目标，[Flow](src/streamguard/Flow.java) 展开控制流和方法调用，[State](src/streamguard/State.java) 与 [Protocol](src/streamguard/Protocol.java) 跟踪流阶段和管道的状态。[Bounds](src/streamguard/Bounds.java) 和 [LoopHead](src/streamguard/LoopHead.java) 处理数值条件与循环，[Repair](src/streamguard/Repair.java) 生成候选改写。
-
 ## 使用指令
 
 ### 环境要求
@@ -105,13 +103,11 @@ make oracle    # 对比静态分析结果与 Java 实际执行结果
 make jdk       # 扫描本机 OpenJDK 源码，需要 JDK 自带的 lib/src.zip
 ```
 
-三项测试可独立运行，无需联网。结果输出到终端。
-
 | 命令 | 测试方法 | 参考结果 |
 | --- | --- | --- |
 | `make test` | 将告警位置和规则与源码中的标注逐项匹配 | 默认配置命中 基础集的 27 个标注位置和高级集的 10 个标注位置，均无误报或漏报。[测试记录](docs/regression.txt) |
 | `make oracle` | 生成 432 个方法，执行 10,800 次，以实际抛出的异常判断是否重复消费 | 292 个方法存在重复消费。默认配置全部命中，关闭数值分析后多报 140 个。[生成脚本](tests/oracle.py) |
-| `make jdk` | 对照人工标注，检查文件流的关闭与移交 | Temurin 17.0.20.1 样本中，37 处调用有 9 处未显式关闭。其他版本的结果可能不同。[扫描记录](docs/jdk.txt) |
+| `make jdk` | 对照人工标注，检查文件流的关闭与移交 | Temurin 17.0.20.1 样本中，37 处调用有 9 处未显式关闭。[扫描记录](docs/jdk.txt) |
 
 `--no-*` 和 `--two-iterations` 用于关闭或限制部分分析功能。对应行出现误报和漏报是预期的对照结果。测试是否通过以 Make 的退出码为准，成功为 `0`。
 
@@ -147,4 +143,3 @@ StreamGuard 把告警定位到 `Client.java` 第 7 行。点击证据路径中�
 
 [下载离线交互示例](https://raw.githubusercontent.com/zajuak/StreamGuard_Software_Analysis/main/docs/demo.html) 后用浏览器打开，搜索 `borrows` 即可重现上图。
 
-**已知局限。** 非线性条件可能产生误报，Lambda 捕获的流可能漏报。缺失依赖源码和分析预算耗尽也会影响结果。即使没有告警，也不能据此断定所有路径安全。[可执行反例](experiments/Boundaries.java) · [静态结果与实际行为](docs/boundaries.txt)
