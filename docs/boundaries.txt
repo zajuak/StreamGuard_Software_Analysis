@@ -1,0 +1,13 @@
+experiments/Boundaries.java:9:26 square() [SG002] 重复使用已消费或已连接下游的流
+  Boundaries.java:6 x < -2 = false → Boundaries.java:6 x > 2 = false → Boundaries.java:7 流来源 → Boundaries.java:8 count() → Boundaries.java:9 条件=true → Boundaries.java:8 已使用 → Boundaries.java:9 sum()
+experiments/Boundaries.java:22:11 direct() [SG002] 重复使用已消费或已连接下游的流
+  Boundaries.java:20 流来源 → Boundaries.java:21 count() → Boundaries.java:21 已使用 → Boundaries.java:22 sum()
+files=1 entries=3 fileSources=0 warnings=2 truncated=0 unsupported=0 javacErrors=0
+loopHeads=0 subsumed=0 widened=0 pruned=0 crossCalls=0 virtualTargets=0 exceptional=0
+square(-2) completed
+square(-1) completed
+square(0) completed
+square(1) completed
+square(2) completed
+capture IllegalStateException
+direct IllegalStateException

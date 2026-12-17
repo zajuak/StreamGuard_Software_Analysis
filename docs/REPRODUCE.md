@@ -80,3 +80,23 @@ done
 ```
 
 见[开源实验报告](oss/README.md)了解版本、触发条件、对照设置和解释边界。
+
+## 6. 端到端计时与模型反例
+
+[计时脚本](../experiments/timing.py)复用第 5 节的本地制品缓存。先执行 `make`，完成第 5 节的依赖下载。下列两种计时方式任选其一，第二种需要第 3 节设置的 T 和已生成的 Tai-e fatJar。
+
+```sh
+python3 experiments/timing.py > build/timing-small.tsv
+python3 experiments/timing.py --taie "$T" > build/timing.tsv
+```
+
+第 0 轮保留在[原始数据](timing.tsv)中，统计量取第 1 至 5 轮。每轮按相同顺序各启动一个新 JVM。时间输出到标准输出，汇总写到标准错误。每次运行耗时会变化，先比较文件数、入口数、告警和截断统计。
+
+[模型反例](../experiments/Boundaries.java)只需要 JDK 17 和本项目编译好的 JAR。
+
+```sh
+java -jar build/streamguard.jar experiments/Boundaries.java
+java experiments/Boundaries.java
+```
+
+对照[静态与运行输出](boundaries.txt)。当前实现报告 square 和 direct，真实重复消费出现在 capture 和 direct。反例用于记录能力边界，将来模型改进后结果可能发生变化。
