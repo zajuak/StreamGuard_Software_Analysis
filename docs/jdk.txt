@@ -1,0 +1,21 @@
+files=25 sites=37 labelsMatch=True
+selectedSourcesSHA256=e639cd97399e05b3562cfaedf417f09cf466fb063eb992880998b2273a21983b
+java.base files=5 entries=16 fileSources=6 warnings=4 truncated=2 unsupported=0 javacErrors=0 loopHeads=567 subsumed=333 widened=0 pruned=0 crossCalls=2 virtualTargets=262 exceptional=0 repairs=4 verified=true remaining=0
+  SG001 java.base/java/time/chrono/HijrahChronology.java 1050 registerCustomChrono
+  SG001 java.base/jdk/internal/jrtfs/ExplodedImage.java 257 initNodes
+  SG001 java.base/jdk/internal/module/ModulePatcher.java 134 patchIfNeeded
+  SG001 java.base/jdk/internal/module/ModulePath.java 668 explodedPackages
+jdk.compiler files=3 entries=7 fileSources=4 warnings=0 truncated=0 unsupported=0 javacErrors=0 loopHeads=78 subsumed=62 widened=0 pruned=0 crossCalls=0 virtualTargets=0 exceptional=0 repairs=0 (no eligible statements, no files written)
+jdk.hotspot.agent files=1 entries=2 fileSources=2 warnings=0 truncated=0 unsupported=0 javacErrors=0 loopHeads=0 subsumed=0 widened=0 pruned=0 crossCalls=0 virtualTargets=0 exceptional=0 repairs=0 (no eligible statements, no files written)
+jdk.internal.ed files=1 entries=1 fileSources=1 warnings=0 truncated=0 unsupported=0 javacErrors=0 loopHeads=0 subsumed=0 widened=0 pruned=0 crossCalls=0 virtualTargets=0 exceptional=0 repairs=0 (no eligible statements, no files written)
+jdk.jdeps files=5 entries=29 fileSources=7 warnings=0 truncated=2 unsupported=0 javacErrors=0 loopHeads=841 subsumed=741 widened=0 pruned=0 crossCalls=0 virtualTargets=4 exceptional=0 repairs=0 (no eligible statements, no files written)
+jdk.jlink files=4 entries=19 fileSources=7 warnings=5 truncated=0 unsupported=0 javacErrors=0 loopHeads=5 subsumed=4 widened=0 pruned=0 crossCalls=0 virtualTargets=1 exceptional=0 repairs=5 verified=true remaining=0
+  SG001 jdk.jlink/jdk/tools/jlink/builder/DefaultImageBuilder.java 205 storeFiles
+  SG001 jdk.jlink/jdk/tools/jlink/builder/DefaultImageBuilder.java 213 storeFiles
+  SG001 jdk.jlink/jdk/tools/jlink/builder/DefaultImageBuilder.java 222 storeFiles
+  SG001 jdk.jlink/jdk/tools/jlink/builder/DefaultImageBuilder.java 531 patchScripts
+  SG001 jdk.jlink/jdk/tools/jmod/JmodTask.java 686 findPackages
+jdk.jpackage files=5 entries=16 fileSources=9 warnings=0 truncated=1 unsupported=0 javacErrors=0 loopHeads=49 subsumed=35 widened=0 pruned=0 crossCalls=0 virtualTargets=0 exceptional=0 repairs=0 (no eligible statements, no files written)
+jdk.jshell files=1 entries=60 fileSources=1 warnings=0 truncated=10 unsupported=0 javacErrors=0 loopHeads=3583 subsumed=3031 widened=2 pruned=0 crossCalls=0 virtualTargets=575 exceptional=0 repairs=0 (no eligible statements, no files written)
+unclosed 9 protected 24 returned 4
+SG001 matches 9 missed [] extra []

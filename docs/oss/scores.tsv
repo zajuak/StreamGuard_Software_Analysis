@@ -1,0 +1,7 @@
+tool	TP	FP	FN	TN
+SG	4	0	0	4
+EP	0	0	4	4
+PMD	0	0	4	4
+PMD-stream	2	1	2	3
+SG-no-cross	0	0	4	4
+EP-annotated	4	2	0	2

@@ -1,0 +1,9 @@
+method	fd1	fd2	fd3	SG	EP	PMD	PMD-stream	SG-no-cross	EP-annotated
+first	8	8	8	1	0	0	0	0	1
+managed	0	0	0	0	0	0	0	0	0
+early	8	8	8	1	0	0	1	0	1
+finallyCloses	0	0	0	0	0	0	0	0	0
+borrowed	8	8	8	1	0	0	0	0	1
+delegated	0	0	0	0	0	0	0	0	1
+forgetAlias	8	8	8	1	0	0	1	0	1
+closeAlias	0	0	0	0	0	0	1	0	1

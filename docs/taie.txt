@@ -1,0 +1,22 @@
+openjdk version "17.0.20.1" 2026-08-18
+OpenJDK Runtime Environment Temurin-17.0.20.1+1 (build 17.0.20.1+1)
+OpenJDK 64-Bit Server VM Temurin-17.0.20.1+1 (build 17.0.20.1+1, mixed mode, sharing)
+files=758 entries=376 fileSources=15 warnings=0 truncated=17 unsupported=9 javacErrors=0
+loopHeads=2114 subsumed=1449 widened=48 pruned=50 crossCalls=312 virtualTargets=321 exceptional=0
+files=758 entries=376 fileSources=15 warnings=0 truncated=68 unsupported=9 javacErrors=0
+loopHeads=0 subsumed=0 widened=0 pruned=32 crossCalls=519 virtualTargets=551 exceptional=0
+original default files=9 entries=41 fileSources=15 warnings=0 truncated=0 unsupported=0 javacErrors=0
+loopHeads=28 subsumed=12 widened=0 pruned=7 crossCalls=4 virtualTargets=0 exceptional=0
+hits 0 of 0 misses {} extra {}
+SG001 default files=9 entries=41 fileSources=15 warnings=15 truncated=0 unsupported=0 javacErrors=0
+loopHeads=28 subsumed=12 widened=0 pruned=7 crossCalls=4 virtualTargets=0 exceptional=0
+hits 15 of 15 misses {} extra {}
+SG002 default files=9 entries=41 fileSources=15 warnings=15 truncated=0 unsupported=0 javacErrors=0
+loopHeads=28 subsumed=12 widened=0 pruned=7 crossCalls=4 virtualTargets=0 exceptional=0
+hits 15 of 15 misses {} extra {}
+SG003 default files=9 entries=41 fileSources=15 warnings=15 truncated=0 unsupported=0 javacErrors=0
+loopHeads=28 subsumed=12 widened=0 pruned=7 crossCalls=4 virtualTargets=0 exceptional=0
+hits 15 of 15 misses {} extra {}
+SG001 --no-cross files=9 entries=41 fileSources=15 warnings=14 truncated=0 unsupported=0 javacErrors=0
+loopHeads=21 subsumed=12 widened=0 pruned=0 crossCalls=0 virtualTargets=0 exceptional=0
+hits 14 of 15 misses {('AbstractWorldBuilder.java', 91, 'SG001'): 1} extra {}

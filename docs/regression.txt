@@ -1,0 +1,37 @@
+mkdir -p build
+mkdir -p build/test-classes
+javac --release 17 -encoding UTF-8 -d build/test-classes examples/*.java tests/*.java tests/external/*.java tests/advanced/*.java
+java -cp build/test-classes RuntimeCheck
+SG001 -> count leaves close handler pending
+SG002 -> IllegalStateException
+SG003 -> ClosedChannelException
+SG004 -> ClosedChannelException
+python3 tests/check.py
+tests/Cases.java default TP=27 FP=0 FN=0
+tests/Cases.java --no-alias TP=25 FP=1 FN=2
+  extra {(145, 'SG001'): 1} missing {(38, 'SG002'): 1, (44, 'SG003'): 1}
+tests/Cases.java --no-guards TP=27 FP=4 FN=0
+  extra {(168, 'SG002'): 1, (171, 'SG001'): 1, (177, 'SG002'): 1, (194, 'SG003'): 1} missing {}
+tests/Cases.java --no-calls TP=21 FP=0 FN=6
+  extra {} missing {(112, 'SG001'): 1, (115, 'SG001'): 1, (119, 'SG002'): 1, (123, 'SG003'): 1, (127, 'SG003'): 1, (132, 'SG003'): 1}
+tests/external/Client.java --classpath build/test-classes TP=0 FP=0 FN=1
+  extra {} missing {(7, 'SG001'): 1}
+tests/external/Client.java --classpath build/test-classes --borrow-unknown TP=1 FP=1 FN=0
+  extra {(4, 'SG001'): 1} missing {}
+All checks passed.
+python3 tests/verify.py
+advanced default TP/FP/FN (10, 0, 0)
+advanced --no-cross TP/FP/FN (5, 0, 5)
+advanced --no-cha TP/FP/FN (9, 0, 1)
+advanced --no-numeric TP/FP/FN (10, 7, 0)
+advanced --two-iterations TP/FP/FN (7, 0, 3)
+advanced --exceptions TP/FP/FN (12, 0, 0)
+repair: CRLF, fresh name, output isolation, re-scan, execution, lazy/handler exclusions passed
+repair: local assignment, final declaration scope, inferred declaration exclusion passed
+python3 tests/oracle.py
+programs=432 executions=10800 exceptions=1526 unsafe=292 safe=140
+default TP=292 FP=0 FN=0 TN=140
+--no-numeric TP=292 FP=140 FN=0 TN=0
+  test1 FP ['if', '(x', '<', 'y)', 's.count();', 'if', '(x', '>=', 'y)', 's.sum();']
+  test10 FP ['if', '(x', '<', 'y)', 's.count();', 'if', '(y', '==', '-2)', 's.sum();']
+  test100 FP ['if', '(x', '==', 'y)', 's.count();', 'x', '=', 'y;', 'if', '(x', '+', '1', '<=', 'y)', 's.sum();']

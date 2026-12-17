@@ -1,0 +1,16 @@
+file	line	label
+ZipSplitReadOnlySeekableByteChannel.java	111	managed
+PathUtils.java	1847	returned
+EmptyFileFilter.java	131	managed
+RuntimeEnvironment.java	40	managed
+FilePathDisk.java	249	managed
+AbstractJavadocMojo.java	5008	unclosed
+GC.java	1023	managed
+GC.java	1027	managed
+GC.java	1047	managed
+GC.java	1094	managed
+GC.java	1872	managed
+RefDirectory.java	1326	managed
+FileUtils.java	922	managed
+StorageManagerUtil.java	382	unclosed
+PathMatchingResourcePatternResolver.java	1003	managed

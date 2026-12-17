@@ -1,0 +1,16 @@
+file	line	api	label	SG	EP	PMD	PMD-stream
+commons-compress-1.27.1/org/apache/commons/compress/archivers/zip/ZipSplitReadOnlySeekableByteChannel.java	111	walk	managed	0	0	0	0
+commons-io-2.17.0/org/apache/commons/io/file/PathUtils.java	1847	walk	returned	0	1	0	0
+commons-io-2.17.0/org/apache/commons/io/filefilter/EmptyFileFilter.java	131	list	managed	0	0	0	0
+commons-lang3-3.17.0/org/apache/commons/lang3/RuntimeEnvironment.java	40	lines	managed	0	0	0	0
+h2-2.3.232/org/h2/store/fs/disk/FilePathDisk.java	249	list	managed	0	0	0	0
+maven-javadoc-plugin-3.12.0/org/apache/maven/plugins/javadoc/AbstractJavadocMojo.java	5008	lines	unclosed	1	1	0	0
+org.eclipse.jgit-7.1.0.202411261347-r/org/eclipse/jgit/internal/storage/file/GC.java	1023	list	managed	0	0	0	0
+org.eclipse.jgit-7.1.0.202411261347-r/org/eclipse/jgit/internal/storage/file/GC.java	1027	list	managed	0	0	0	0
+org.eclipse.jgit-7.1.0.202411261347-r/org/eclipse/jgit/internal/storage/file/GC.java	1047	walk	managed	0	0	0	0
+org.eclipse.jgit-7.1.0.202411261347-r/org/eclipse/jgit/internal/storage/file/GC.java	1094	list	managed	0	0	0	0
+org.eclipse.jgit-7.1.0.202411261347-r/org/eclipse/jgit/internal/storage/file/GC.java	1872	lines	managed	0	0	0	0
+org.eclipse.jgit-7.1.0.202411261347-r/org/eclipse/jgit/internal/storage/file/RefDirectory.java	1326	walk	managed	0	0	0	0
+org.eclipse.jgit-7.1.0.202411261347-r/org/eclipse/jgit/util/FileUtils.java	922	list	managed	0	0	0	0
+samza-core_2.12-1.8.0/org/apache/samza/storage/StorageManagerUtil.java	382	list	unclosed	1	1	0	0
+spring-core-6.2.1/org/springframework/core/io/support/PathMatchingResourcePatternResolver.java	1003	walk	managed	0	0	0	0

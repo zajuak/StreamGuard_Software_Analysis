@@ -1,0 +1,5 @@
+file	line	column	method	rule	message	trace
+WalkClients.java	12	26	first	SG001	文件流可能未关闭	WalkClients.java:12 调用 PathUtils.walk → PathUtils.java:1847 打开文件流 → PathUtils.java:1848 filter() → WalkClients.java:12 findFirst() → WalkClients.java:12 RETURN
+WalkClients.java	22	31	early	SG001	文件流可能未关闭	WalkClients.java:22 调用 PathUtils.walk → PathUtils.java:1847 打开文件流 → PathUtils.java:1848 filter() → WalkClients.java:23 条件=true → WalkClients.java:23 RETURN
+WalkClients.java	36	31	borrowed	SG001	文件流可能未关闭	WalkClients.java:36 调用 PathUtils.walk → PathUtils.java:1847 打开文件流 → PathUtils.java:1848 filter() → WalkClients.java:36 调用 WalkClients.take → WalkClients.java:33 findFirst() → WalkClients.java:36 RETURN
+WalkClients.java	48	31	forgetAlias	SG001	文件流可能未关闭	WalkClients.java:48 调用 PathUtils.walk → PathUtils.java:1847 打开文件流 → PathUtils.java:1848 filter() → WalkClients.java:49 别名赋值 → WalkClients.java:50 anyMatch() → WalkClients.java:50 RETURN
