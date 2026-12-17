@@ -2,7 +2,7 @@
 
 StreamGuard 是面向 Java 17 的静态分析工具。它跨文件追踪流的使用与关闭责任，检测资源泄漏、重复消费、关闭后使用和返回失效流，并为部分泄漏生成修复副本。
 
-**[项目报告](REPORT.md)** · [实验复现指南](docs/REPRODUCE.md) · [开源项目与工具对比](docs/oss/README.md)
+**[项目报告](REPORT.md)** · [实验复现指南](docs/REPRODUCE.md)
 
 ## 文件结构
 
@@ -17,9 +17,8 @@ StreamGuard_Software_Analysis/
 ├── tests/                   回归测试、程序生成与缺陷注入
 │   ├── advanced/            循环、异常和多态分派样例
 │   └── external/            跨文件调用样例
-├── experiments/             开源工具对比、运行时探针与计时脚本
+├── experiments/             实验脚本、运行时探针与计时工具
 ├── docs/                    复现指南、离线报告和原始数据
-│   └── oss/                 开源项目实验记录
 └── build/                   本地生成的 JAR、报告与依赖缓存，Git 忽略
 ```
 
@@ -100,8 +99,6 @@ diff -u examples/Counts.java build/review/Counts.java
 
 运行环境为 JDK 17、Make 和 Python 3.9+。所有命令均在仓库根目录执行。
 
-### 本地测试
-
 ```sh
 make test      # 规则检测、跨文件调用、异常路径和自动修复
 make oracle    # 对比静态分析结果与 Java 实际执行结果
@@ -117,40 +114,6 @@ make jdk       # 扫描本机 OpenJDK 源码，需要 JDK 自带的 lib/src.zip
 | `make jdk` | 对照人工标注，检查文件流的关闭与移交 | Temurin 17.0.20.1 样本中，37 处调用有 9 处未显式关闭。其他版本的结果可能不同。[扫描记录](docs/jdk.txt) |
 
 `--no-*` 和 `--two-iterations` 用于关闭或限制部分分析功能。对应行出现误报和漏报是预期的对照结果。测试是否通过以 Make 的退出码为准，成功为 `0`。
-
-### 开源项目与工具对比
-
-在 8 个开源组件中筛选出 11 个 Java 文件，对比 StreamGuard、Error Prone 2.36.0 和 PMD 7.10.0 的告警。完整实验还会执行 Maven、Samza 的目标方法和 8 个自建的 Commons IO 调用方，测量打开的文件描述符数量。
-
-**首次运行完整实验**
-
-```sh
-make
-python3 experiments/compare.py --download
-```
-
-`--download` 使用 curl 下载缺失的源码包、工具和依赖，按 [maven.lock](experiments/maven.lock) 校验 SHA-256，缓存到 `build/oss/artifacts/`。无需手动安装 Error Prone 或 PMD。
-
-**其他运行方式**
-
-| 目的 | 命令 | 输出目录 |
-| --- | --- | --- |
-| 完整实验，使用本地缓存离线复跑 | `make oss` | `build/oss/results/` |
-| 仅比较静态告警，跳过运行时测量 | `python3 experiments/compare.py --download --static-only` | `build/oss/results-static/` |
-
-完整实验需要支持 `UnixOperatingSystemMXBean` 的 JVM，且进程至少有 96 个可用文件描述符。仅静态模式可在构建 JAR 后直接运行，无需先做完整实验。
-
-**结果文件**
-
-| 文件 | 内容 | 仓库参考结果 |
-| --- | --- | --- |
-| `sites.tsv` | 发行版源码中各工具的逐行告警 | [15 处调用的标注与命中](docs/oss/sites.tsv) |
-| `release.html`、`clients.html` | 发行版与自建调用方的交互式诊断报告 | [发行版路径](docs/oss/release-traces.tsv) · [调用方路径](docs/oss/clients-traces.tsv) |
-| `repairs.diff` | StreamGuard 对两处泄漏生成的补丁 | [修复案例](docs/oss/README.md) |
-| `fd.tsv`（仅完整实验） | Maven、Samza 修复前后的文件描述符增量 | [24 组测量，32 次调用后增量从 32 降至 0](docs/oss/fd.tsv) |
-| `scores.tsv`（仅完整实验） | 按自建调用方统计命中、误报和漏报 | [8 个调用方的工具对比](docs/oss/scores.tsv) |
-
-Tai-e 缺陷注入与性能计时为独立实验，命令见[复现指南第 3、6 节](docs/REPRODUCE.md)。
 
 ## 参考案例
 
@@ -183,20 +146,5 @@ StreamGuard 把告警定位到 `Client.java` 第 7 行。点击证据路径中�
 ![StreamGuard 的跨文件诊断。左侧筛选 SG001，中间显示从打开文件到方法退出的路径，右侧高亮 Library.count 的实现。](docs/preview.png)
 
 [下载离线交互示例](https://raw.githubusercontent.com/zajuak/StreamGuard_Software_Analysis/main/docs/demo.html) 后用浏览器打开，搜索 `borrows` 即可重现上图。
-
-### 3. Maven 和 Samza 的资源泄漏
-
-从 8 个开源组件的 3,939 个 Java 条目中筛选出 11 个完整源文件、15 处目标调用。StreamGuard 和 Error Prone 2.36.0 均命中下列两处泄漏。PMD 7.10.0 的 CloseResource 在默认参数和移除流类型豁免后均未命中这两处。[逐行对照](docs/oss/sites.tsv)
-
-| 触发操作 | 原版 JAR | 原始源码重编 | 自动修复后重编 |
-| --- | ---: | ---: | ---: |
-| Maven Javadoc Plugin 3.12.0 读取增量缓存 | +32 | +32 | 0 |
-| Samza Core 1.8.0 枚举检查点目录 | +32 | +32 | 0 |
-
-表中记录了[预热后调用 32 次的文件描述符增量](docs/oss/fd.tsv)。每种条件在独立 JVM 中重复 3 次，返回值检查通过。实验只调用指定方法，未运行完整应用。Samza 样本参考了[已有修复提案](https://github.com/apache/samza/pull/1547)。
-
-### 4. Commons IO 的受控调用方
-
-围绕 Commons IO 原版 `PathUtils.walk` 构造了 8 个客户端方法，其中 4 个实测出现资源累积。StreamGuard 找到这 4 个方法，禁用跨文件展开后命中 0 个。Error Prone 在工厂补充 `@MustBeClosed` 后也找到 4 个，另提醒了 2 个实测会关闭资源的方法。这组样例独立计分，不计入上游缺陷。[逐方法读数](docs/oss/client-matrix.tsv) · [完整工具对比](docs/oss/scores.tsv)
 
 **已知局限。** 非线性条件可能产生误报，Lambda 捕获的流可能漏报。缺失依赖源码和分析预算耗尽也会影响结果。即使没有告警，也不能据此断定所有路径安全。[可执行反例](experiments/Boundaries.java) · [静态结果与实际行为](docs/boundaries.txt)
